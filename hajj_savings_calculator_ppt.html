@@ -1,0 +1,258 @@
+
+<h2 class="sr-only">Hajj savings calculator — enter monthly savings to see how many years until you can afford Hajj</h2>
+
+<style>
+.calc-wrap { padding: 1.5rem 0 1rem; }
+.top-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
+.input-block { display: flex; flex-direction: column; gap: 6px; }
+.input-block label { font-size: 12px; color: var(--color-text-secondary); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.input-row { display: flex; align-items: center; gap: 8px; }
+.prefix { font-size: 13px; color: var(--color-text-secondary); min-width: 32px; }
+.input-row input[type=number] { flex: 1; padding: 8px 10px; font-size: 15px; font-weight: 500; }
+.slider-wrap { display: flex; flex-direction: column; gap: 4px; }
+.slider-row-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-text-tertiary); }
+.results-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1.5rem; }
+.metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; }
+.metric-label { font-size: 11px; color: var(--color-text-secondary); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+.metric-val { font-size: 22px; font-weight: 500; color: var(--color-text-primary); line-height: 1.1; }
+.metric-val.accent { color: var(--color-text-success); }
+.metric-val.warn { color: var(--color-text-warning); }
+.metric-val.small { font-size: 16px; }
+.chart-area { position: relative; height: 180px; margin-bottom: 1rem; }
+canvas { width: 100% !important; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-secondary); padding: 6px 8px; border-bottom: 0.5px solid var(--color-border-tertiary); text-align: right; }
+th:first-child { text-align: left; }
+td { padding: 5px 8px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); text-align: right; font-variant-numeric: tabular-nums; }
+td:first-child { text-align: left; color: var(--color-text-secondary); font-size: 11px; }
+tr.can-afford td { background: var(--color-background-success); }
+tr.can-afford td:first-child { color: var(--color-text-success); font-weight: 500; }
+tr.hajj-row td { background: var(--color-background-success); }
+tr.hajj-row td.highlight { color: var(--color-text-success); font-weight: 500; }
+.progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; }
+.progress-label { font-size: 12px; color: var(--color-text-secondary); min-width: 120px; }
+.progress-track { flex: 1; height: 6px; background: var(--color-border-tertiary); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--color-text-success); border-radius: 3px; transition: width 0.3s ease; min-width: 2px; }
+.progress-pct { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); min-width: 36px; text-align: right; }
+.divider { height: 0.5px; background: var(--color-border-tertiary); margin: 1.25rem 0; }
+</style>
+
+<div class="calc-wrap">
+
+<div class="top-grid">
+  <div class="input-block">
+    <label>Monthly savings</label>
+    <div class="input-row">
+      <span class="prefix">PKR</span>
+      <input type="number" id="monthly" value="19000" min="1000" max="500000" step="1000" oninput="run()">
+    </div>
+  </div>
+  <div class="input-block">
+    <label>Annual hibah / return rate</label>
+    <div class="slider-wrap">
+      <div class="input-row">
+        <input type="range" id="hibah" min="1" max="25" step="0.5" value="10" oninput="document.getElementById('hibahVal').textContent=parseFloat(this.value).toFixed(1)+'%';run()" style="flex:1">
+        <span id="hibahVal" style="font-size:14px;font-weight:500;min-width:38px;text-align:right">10.0%</span>
+      </div>
+      <div class="slider-row-labels"><span>1%</span><span>10%</span><span>25%</span></div>
+    </div>
+  </div>
+  <div class="input-block">
+    <label>Hajj cost today</label>
+    <div class="input-row">
+      <span class="prefix">PKR</span>
+      <input type="number" id="hajjBase" value="1250000" min="500000" max="5000000" step="50000" oninput="run()">
+    </div>
+  </div>
+  <div class="input-block">
+    <label>Hajj cost inflation per year</label>
+    <div class="slider-wrap">
+      <div class="input-row">
+        <input type="range" id="infl" min="0" max="20" step="1" value="5" oninput="document.getElementById('inflVal').textContent=this.value+'%';run()" style="flex:1">
+        <span id="inflVal" style="font-size:14px;font-weight:500;min-width:38px;text-align:right">5%</span>
+      </div>
+      <div class="slider-row-labels"><span>0%</span><span>5%</span><span>20%</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="results-grid">
+  <div class="metric">
+    <div class="metric-label">Years to Hajj</div>
+    <div class="metric-val accent" id="rYears">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Balance at Hajj</div>
+    <div class="metric-val small" id="rBalance">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Hajj cost then</div>
+    <div class="metric-val small warn" id="rCost">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Surplus after Hajj</div>
+    <div class="metric-val small" id="rSurplus">—</div>
+  </div>
+</div>
+
+<div class="progress-row">
+  <span class="progress-label" id="progLabel">Savings vs. cost</span>
+  <div class="progress-track"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+  <span class="progress-pct" id="progPct">0%</span>
+</div>
+
+<div class="chart-area">
+  <canvas id="chartCanvas"></canvas>
+</div>
+
+<div class="divider"></div>
+
+<div class="table-wrap">
+  <table id="projTable">
+    <thead>
+      <tr>
+        <th>Year</th>
+        <th>Opening</th>
+        <th>Contribution</th>
+        <th>Hibah earned</th>
+        <th>Closing balance</th>
+        <th>Hajj cost</th>
+        <th>Surplus/(shortfall)</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+let myChart = null;
+
+function fmt(n) {
+  if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (Math.abs(n) >= 1e3) return Math.round(n/1000)+'K';
+  return Math.round(n).toLocaleString();
+}
+
+function run() {
+  const monthly  = parseFloat(document.getElementById('monthly').value)  || 0;
+  const hibah    = parseFloat(document.getElementById('hibah').value) / 100;
+  const hajjBase = parseFloat(document.getElementById('hajjBase').value)  || 1250000;
+  const infl     = parseFloat(document.getElementById('infl').value) / 100;
+  const annual   = monthly * 12;
+
+  const years = [];
+  let opening = 0, hajjYear = null;
+
+  for (let y = 1; y <= 25; y++) {
+    const pre      = opening + annual;
+    const hibahEarned = pre * hibah;
+    const closing  = pre + hibahEarned;
+    const hajjCost = hajjBase * Math.pow(1 + infl, y - 1);
+    const surplus  = closing - hajjCost;
+    const canAfford = closing >= hajjCost;
+    if (canAfford && !hajjYear) hajjYear = y;
+    years.push({ y, opening, annual, hibahEarned, closing, hajjCost, surplus, canAfford });
+    opening = closing;
+  }
+
+  const target = hajjYear ? years[hajjYear - 1] : years[years.length - 1];
+
+  document.getElementById('rYears').textContent    = hajjYear ? hajjYear + ' yrs' : '>25';
+  document.getElementById('rBalance').textContent  = 'PKR ' + fmt(target.closing);
+  document.getElementById('rCost').textContent     = 'PKR ' + fmt(target.hajjCost);
+  const surp = target.closing - target.hajjCost;
+  const surpEl = document.getElementById('rSurplus');
+  surpEl.textContent = (surp >= 0 ? '+' : '') + 'PKR ' + fmt(surp);
+  surpEl.className = 'metric-val small ' + (surp >= 0 ? 'accent' : 'warn');
+
+  const pct = Math.min(100, Math.round(target.closing / target.hajjCost * 100));
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progPct').textContent  = pct + '%';
+  document.getElementById('progLabel').textContent = hajjYear
+    ? `Year ${hajjYear}: savings cover ${pct}% of cost`
+    : `After 25 years: savings cover ${pct}% of cost`;
+
+  // Table — show first 20 years
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  years.slice(0, 20).forEach(({ y, opening, annual, hibahEarned, closing, hajjCost, surplus, canAfford }) => {
+    const tr = document.createElement('tr');
+    if (y === hajjYear) tr.className = 'hajj-row';
+    tr.innerHTML = `
+      <td class="${y === hajjYear ? 'highlight' : ''}">${y === hajjYear ? '&#9733; Year ' + y : 'Year ' + y}</td>
+      <td>${fmt(opening)}</td>
+      <td>${fmt(annual)}</td>
+      <td>${fmt(hibahEarned)}</td>
+      <td><strong>${fmt(closing)}</strong></td>
+      <td>${fmt(hajjCost)}</td>
+      <td style="color:${surplus >= 0 ? 'var(--color-text-success)' : 'var(--color-text-warning)'}">${surplus >= 0 ? '+' : ''}${fmt(surplus)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Chart
+  const labels   = years.slice(0, 20).map(d => 'Y' + d.y);
+  const balData  = years.slice(0, 20).map(d => Math.round(d.closing));
+  const costData = years.slice(0, 20).map(d => Math.round(d.hajjCost));
+
+  if (myChart) { myChart.destroy(); }
+  const ctx = document.getElementById('chartCanvas').getContext('2d');
+  myChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Your savings balance',
+          data: balData,
+          borderColor: 'var(--color-text-success)',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3,
+        },
+        {
+          label: 'Hajj cost',
+          data: costData,
+          borderColor: 'var(--color-text-warning)',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 2,
+          tension: 0.1,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' PKR ' + (ctx.raw >= 1e6
+              ? (ctx.raw/1e6).toFixed(2)+'M'
+              : Math.round(ctx.raw/1000)+'K')
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: {
+          grid: { color: 'var(--color-border-tertiary)' },
+          ticks: {
+            font: { size: 10 },
+            callback: v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : (v/1000)+'K'
+          }
+        }
+      }
+    }
+  });
+}
+
+run();
+</script>
